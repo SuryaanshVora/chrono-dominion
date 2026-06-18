@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Chrono Dominion - Sci-Fi Strategy Game{% endblock %}</title>
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- SocketIO Client Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="{{ url_for('index') }}" class="brand">
+                🌀 CHRONO <span>DOMINION</span>
+            </a>
+            <ul class="nav-links">
+                {% if session.get('user_id') %}
+                    <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                    <li><a href="{{ url_for('profile', user_id=session.get('user_id')) }}">Profile</a></li>
+                    {% if session.get('username') == 'Chronos_Commander' %}
+                        <li><a href="{{ url_for('admin_dashboard') }}" style="color: var(--secondary);">Admin</a></li>
+                    {% endif %}
+                    <li style="color: var(--text-muted);">Commander: <strong>{{ session.get('username') }}</strong></li>
+                    <li><a href="{{ url_for('logout') }}" class="btn btn-secondary btn-small">Log Out</a></li>
+                {% else %}
+                    <li><a href="{{ url_for('login') }}" class="btn btn-small">Log In</a></li>
+                    <li><a href="{{ url_for('register') }}" class="btn btn-secondary btn-small">Register</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container" style="margin-top: 30px; padding-bottom: 50px;">
+        {% block content %}{% endblock %}
+    </div>
+
+    {% if session.get('user_id') %}
+        <script src="{{ url_for('static', filename='js/socket.js') }}"></script>
+    {% endif %}
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

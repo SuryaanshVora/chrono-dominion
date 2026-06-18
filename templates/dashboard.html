@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Main Left Side -->
+    <div>
+        <!-- Commander Profile & Matchmaking -->
+        <div class="glass-panel" style="border-color: rgba(0, 240, 255, 0.35);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; margin-bottom: 15px;">
+                <div>
+                    <h2 style="color: var(--primary);">Commander: {{ user.username }}</h2>
+                    <p style="color: #c084fc; font-family: var(--font-header); font-size: 1rem; margin-top: 5px;">🧬 Rank: <strong>{{ user.title }}</strong></p>
+                </div>
+                <div style="text-align: right;">
+                    <span class="stat-value">{{ user.xp }}</span> <span class="stat-label">XP</span>
+                </div>
+            </div>
+            
+            <div class="stats-card">
+                <div class="stat-item">
+                    <div class="stat-value" style="color: #10b981;">{{ user.wins }}</div>
+                    <div class="stat-label">WINS</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" style="color: #ef4444;">{{ user.losses }}</div>
+                    <div class="stat-label">LOSSES</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" style="color: #3b82f6;">{{ user.matches_played }}</div>
+                    <div class="stat-label">TOTAL MATCHES</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" style="color: #eab308;">
+                        {% if user.matches_played > 0 %}
+                            {{ ((user.wins / user.matches_played) * 100)|int }}%
+                        {% else %}
+                            0%
+                        {% endif %}
+                    </div>
+                    <div class="stat-label">WIN RATE</div>
+                </div>
+            </div>
+            
+            <!-- Matchmaking Panel -->
+            <div style="margin-top: 25px; background: rgba(0,0,0,0.3); border: 1px solid rgba(0,240,255,0.1); border-radius: 8px; padding: 20px; text-align: center;">
+                <h3 style="font-size: 1.2rem; color: #fff; margin-bottom: 10px;">🌌 MULTIPLAYER MATCHMAKING</h3>
+                <p id="mm-status" style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">Establish a quantum link to find active timeline rivals.</p>
+                <button id="join-mm-btn" class="btn btn-accent" onclick="joinMatchmaking()">Enter Matchmaking Queue</button>
+                <button id="cancel-mm-btn" class="btn btn-secondary" style="display: none;" onclick="cancelMatchmaking()">Cancel Queue</button>
+            </div>
+        </div>
+
+        <!-- Custom Game Setup -->
+        <div class="glass-panel">
+            <h3 style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">⚔️ Initiate Tactical Simulation</h3>
+            <form action="{{ url_for('create_game') }}" method="POST" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 15px; align-items: end;">
+                <div>
+                    <label for="name" style="font-size: 0.85rem; font-family: var(--font-header); color: var(--text-muted); display: block; margin-bottom: 5px;">SIMULATION CODENAME</label>
+                    <input type="text" name="name" id="name" value="Rift Clash" required
+                           style="background: rgba(0,0,0,0.5); border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; color: #fff; width: 100%;">
+                </div>
+                <div>
+                    <label for="play_mode" style="font-size: 0.85rem; font-family: var(--font-header); color: var(--text-muted); display: block; margin-bottom: 5px;">OPPONENT TYPE</label>
+                    <select name="play_mode" id="play_mode" onchange="toggleDifficultySelector()"
+                            style="background: #0f0a20; border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; color: #fff; width: 100%;">
+                        <option value="ai">Intelligent AI</option>
+                        <option value="multi">Human Opponent</option>
+                    </select>
+                </div>
+                <div id="difficulty-wrapper">
+                    <label for="difficulty" style="font-size: 0.85rem; font-family: var(--font-header); color: var(--text-muted); display: block; margin-bottom: 5px;">AI DIFFICULTY</label>
+                    <select name="difficulty" id="difficulty"
+                            style="background: #0f0a20; border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; color: #fff; width: 100%;">
+                        <option value="easy">Easy</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="hard">Hard</option>
+                        <option value="nightmare">Nightmare</option>
+                    </select>
+                </div>
+                <div style="grid-column: span 3; text-align: right; margin-top: 10px;">
+                    <button type="submit" class="btn btn-secondary">Initialize Match</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Games List -->
+        <div class="glass-panel">
+            <h3 style="margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">🏟️ Battlefields</h3>
+            
+            <h4 style="font-size: 1rem; color: var(--primary); margin-bottom: 15px;">Active Rifts</h4>
+            {% if active_games %}
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px;">
+                    {% for game in active_games %}
+                        <div class="branch-card" style="border-left: 3px solid var(--primary); padding-left: 15px;">
+                            <div>
+                                <strong style="font-size: 1.1rem; color: #fff;">{{ game.name }}</strong>
+                                <span style="font-size: 0.85rem; color: var(--text-muted); margin-left: 10px;">Turn: {{ game.current_turn }}</span>
+                                <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 5px;">
+                                    Rivals: <strong>{{ game.p1_username }}</strong> vs <strong>{{ game.p2_username }}</strong>
+                                    {% if game.player2_is_ai %}
+                                        <span style="color: #eab308; font-size: 0.8rem; border: 1px solid #eab308; padding: 1px 4px; border-radius: 3px; margin-left: 5px;">AI: {{ game.difficulty.upper() }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center;">
+                                {% if game.active_player_id == user.id %}
+                                    <span style="color: var(--primary); font-family: var(--font-header); font-size: 0.85rem; margin-right: 15px; animation: rift-pulse 1.5s infinite;">YOUR TURN</span>
+                                {% else %}
+                                    <span style="color: var(--text-muted); font-size: 0.85rem; margin-right: 15px;">OPPONENT TURN</span>
+                                {% endif %}
+                                <a href="{{ url_for('play_game', game_id=game.id) }}" class="btn btn-small">Deploy</a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 25px;">No active battlefields detected.</p>
+            {% endif %}
+
+            <h4 style="font-size: 1rem; color: var(--secondary); margin-bottom: 15px;">Waiting for Opponent</h4>
+            {% if waiting_games %}
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px;">
+                    {% for game in waiting_games %}
+                        <div class="branch-card" style="border-left: 3px solid var(--secondary); padding-left: 15px;">
+                            <div>
+                                <strong style="font-size: 1.1rem; color: #fff;">{{ game.name }}</strong>
+                                <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 5px;">Created by: {{ game.p1_username }}</div>
+                            </div>
+                            <div>
+                                {% if game.creator_id != user.id %}
+                                    <form action="{{ url_for('join_game', game_id=game.id) }}" method="POST" style="display: inline;">
+                                        <button type="submit" class="btn btn-secondary btn-small">Join Rift</button>
+                                    </form>
+                                {% else %}
+                                    <span style="color: var(--text-muted); font-size: 0.85rem;">Awaiting challenger...</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 25px;">No waiting lobbies available.</p>
+            {% endif %}
+
+            <h4 style="font-size: 1rem; color: var(--text-muted); margin-bottom: 15px;">Temporal Records (Completed Matches)</h4>
+            {% if finished_games %}
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    {% for game in finished_games %}
+                        <div class="branch-card" style="border-left: 3px solid rgba(255,255,255,0.1); padding-left: 15px;">
+                            <div>
+                                <strong style="font-size: 1.1rem; color: var(--text-muted);">{{ game.name }}</strong>
+                                <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 5px;">
+                                    <strong>{{ game.p1_username }}</strong> vs <strong>{{ game.p2_username }}</strong>
+                                </div>
+                            </div>
+                            <div style="text-align: right; display: flex; align-items: center; gap: 10px;">
+                                {% if game.winner_id == user.id %}
+                                    <span style="color: #10b981; font-weight: bold; font-family: var(--font-header);">VICTORY</span>
+                                    <button class="share-tweet-btn" onclick="tweetUpdate('I won a match of Chrono Dominion against ${ '{{ game.p2_username }}' === 'AI' ? 'AI' : '{{ game.p2_username }}' }!')">🐦 Tweet</button>
+                                {% elif game.winner_id == -1 and game.player2_is_ai %}
+                                    <span style="color: #ef4444; font-weight: bold; font-family: var(--font-header);">DEFEAT (AI)</span>
+                                {% else %}
+                                    <span style="color: #ef4444; font-weight: bold; font-family: var(--font-header);">DEFEAT</span>
+                                {% endif %}
+                                <a href="{{ url_for('play_game', game_id=game.id) }}" class="btn btn-small btn-secondary" style="margin-left: 10px;">Log</a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-size: 0.95rem;">No completed match history.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Sidebar Right Side -->
+    <div>
+        <!-- Friends List -->
+        <div class="glass-panel" style="border-color: rgba(139, 0, 255, 0.25);">
+            <h3 style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">👥 Timeline Allies</h3>
+            
+            <form action="{{ url_for('add_friend') }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <input type="text" name="username" placeholder="Commander Codename" required
+                       style="background: rgba(0,0,0,0.5); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 6px; color: #fff; flex-grow: 1; font-size: 0.95rem;">
+                <button type="submit" class="btn btn-accent btn-small" style="padding: 8px 16px;">Link</button>
+            </form>
+
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                {% if friends %}
+                    {% for fr in friends %}
+                        <div class="branch-card" style="margin: 0; padding: 10px;">
+                            <div>
+                                <a href="{{ url_for('profile', user_id=fr.friend_id if fr.user_id == user.id else fr.user_id) }}" style="font-weight: bold;">{{ fr.username }}</a>
+                                <div style="font-size: 0.8rem; color: var(--text-muted);">{{ fr.title }} ({{ fr.xp }} XP)</div>
+                            </div>
+                            <div>
+                                {% if fr.status == 'accepted' %}
+                                    <button class="btn btn-small btn-accent" onclick="inviteFriend({{ fr.friend_id if fr.user_id == user.id else fr.user_id }})">Duel</button>
+                                {% else %}
+                                    {% if fr.user_id == user.id %}
+                                        <span style="color: var(--text-muted); font-size: 0.8rem;">Sent</span>
+                                    {% else %}
+                                        <form action="{{ url_for('accept_friend', friend_id=fr.user_id) }}" method="POST" style="margin: 0;">
+                                            <button type="submit" class="btn btn-small" style="padding: 2px 8px;">Accept</button>
+                                        </form>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center;">No allies established yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div class="glass-panel">
+            <h3 style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">🏆 Global Leaderboard</h3>
+            <div style="max-height: 250px; overflow-y: auto;">
+                <table class="leaderboard-table" style="font-size: 0.95rem;">
+                    <thead>
+                        <tr>
+                            <th>Cmdr</th>
+                            <th>Rank</th>
+                            <th style="text-align: right;">XP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ld in leaderboard %}
+                            <tr style="{% if ld.username == user.username %}background: rgba(0, 240, 255, 0.05); border-left: 2px solid var(--primary);{% endif %}">
+                                <td><strong>{{ ld.username }}</strong></td>
+                                <td style="color: #c084fc; font-size: 0.85rem;">{{ ld.title }}</td>
+                                <td style="text-align: right; font-weight: bold; color: var(--primary);">{{ ld.xp }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Achievements -->
+        <div class="glass-panel">
+            <h3 style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">🌟 Achievements</h3>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                {% for key, details in achievement_types.items() %}
+                    {% set unlocked = achievements|selectattr("type", "equalto", key)|list %}
+                    <div class="branch-card" style="margin: 0; padding: 10px; opacity: {% if unlocked %}1.0{% else %}0.35{% endif %}; border-color: {% if unlocked %}#10b981{% else %}rgba(255,255,255,0.05){% endif %};">
+                        <div>
+                            <strong style="color: {% if unlocked %}#10b981{% else %}#fff{% endif %}; font-size: 0.95rem;">{{ details.name }}</strong>
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">{{ details.desc }}</div>
+                        </div>
+                        {% if unlocked %}
+                            <div style="display: flex; align-items: center;">
+                                <span style="color: #10b981; font-size: 1rem;">✔</span>
+                                <button class="share-tweet-btn" style="padding: 2px 6px; font-size: 0.75rem;" onclick="tweetUpdate('I unlocked the ${'{{ details.name }}'} achievement in Chrono Dominion!')">🐦 Tweet</button>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Notifications -->
+        <div class="glass-panel">
+            <h3 style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">🔔 System Transmissions</h3>
+            <div style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;">
+                {% if notifications %}
+                    {% for nt in notifications %}
+                        <div style="background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: 6px; padding: 10px; font-size: 0.9rem;">
+                            <p style="color: var(--text-color);">{{ nt.content }}</p>
+                            <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 5px;">{{ nt.created_at }}</span>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center;">Transmissions quiet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleDifficultySelector() {
+    const mode = document.getElementById('play_mode').value;
+    const diffWrapper = document.getElementById('difficulty-wrapper');
+    if (mode === 'ai') {
+        diffWrapper.style.display = 'block';
+    } else {
+        diffWrapper.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

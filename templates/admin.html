@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="max-width: 900px; margin: 40px auto 0 auto;">
+    <div class="glass-panel" style="border-color: rgba(255, 0, 127, 0.35); padding: 30px;">
+        <h2 style="color: var(--secondary); margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">🛡️ Timeline Analytics Core</h2>
+        
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: center; margin-bottom: 30px;">
+            <div class="glass-panel" style="margin: 0; padding: 20px;">
+                <div class="stat-value" style="color: var(--primary);">{{ stats.users_count }}</div>
+                <div class="stat-label">ACTIVE USERS</div>
+            </div>
+            <div class="glass-panel" style="margin: 0; padding: 20px;">
+                <div class="stat-value" style="color: var(--secondary);">{{ stats.matches_count }}</div>
+                <div class="stat-label">TOTAL MATCHES PLAYED</div>
+            </div>
+            <div class="glass-panel" style="margin: 0; padding: 20px;">
+                <div class="stat-value" style="color: #c084fc;">{{ stats.active_matches }}</div>
+                <div class="stat-label">LIVE BATTLEFIELDS</div>
+            </div>
+        </div>
+
+        <h3 style="margin-bottom: 15px; color: #fff;">🏆 Elite Commanders (Most Wins)</h3>
+        <table class="leaderboard-table" style="margin-bottom: 30px;">
+            <thead>
+                <tr>
+                    <th>Commander</th>
+                    <th>Victories</th>
+                    <th>Total XP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pl in stats.top_players %}
+                    <tr>
+                        <td><strong>{{ pl.username }}</strong></td>
+                        <td style="color: #10b981; font-weight: bold;">{{ pl.wins }}</td>
+                        <td style="color: var(--primary); font-weight: bold;">{{ pl.xp }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="glass-panel" style="margin: 0; background: rgba(0,0,0,0.3); border-color: rgba(255,255,255,0.05);">
+            <h4 style="color: var(--primary); margin-bottom: 10px;">System Diagnostics</h4>
+            <ul style="font-family: monospace; font-size: 0.9rem; list-style: none; display: flex; flex-direction: column; gap: 6px; color: var(--text-muted);">
+                <li>⚡ Database Engine: SQLite 3</li>
+                <li>🔧 Server Instance: Flask Development Core</li>
+                <li>🌀 Real-time Sync: Flask-SocketIO Engine</li>
+                <li>📅 Current System Time: 2026-06-18 11:19:52</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

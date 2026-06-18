@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="glass-panel" style="text-align: center; padding: 60px 20px; margin-top: 50px; border-color: rgba(0, 240, 255, 0.3);">
+    <h1 style="font-size: 3.5rem; line-height: 1.2; margin-bottom: 20px; text-shadow: 0 0 20px var(--border-glow);">
+        CHRONO <span style="color: var(--secondary); text-shadow: 0 0 20px var(--pink-glow);">DOMINION</span>
+    </h1>
+    <p style="font-size: 1.5rem; color: var(--text-muted); max-width: 800px; margin: 0 auto 40px auto; font-family: var(--font-header);">
+        The multiverse is collapsing. Command armies from different timelines, split tactical realities, and strike from the past to control the temporal rift.
+    </p>
+
+    <div style="display: flex; gap: 20px; justify-content: center; margin-bottom: 50px;">
+        <a href="{{ url_for('register') }}" class="btn" style="font-size: 1.2rem; padding: 15px 35px;">Commence Rift Journey</a>
+        <a href="{{ url_for('login') }}" class="btn btn-secondary" style="font-size: 1.2rem; padding: 15px 35px;">Access Neural Portal</a>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; text-align: left; margin-top: 40px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 40px;">
+        <div class="glass-panel" style="margin: 0;">
+            <h3 style="color: var(--primary); margin-bottom: 10px;">🌀 Tactical Time Manipulation</h3>
+            <p style="font-size: 1.05rem; color: var(--text-muted);">Spend Temporal Crystals to Rewind turns, Split the timeline to test strategic branches, or execute a Temporal Strike on enemy positions from past turns.</p>
+        </div>
+        <div class="glass-panel" style="margin: 0;">
+            <h3 style="color: var(--secondary); margin-bottom: 10px;">🤖 Intelligent Chrono AI</h3>
+            <p style="font-size: 1.05rem; color: var(--text-muted);">Test your abilities against synthetic commanders. Train through Easy, Medium, Hard, and the brutal Nightmare difficulties to refine your strategy.</p>
+        </div>
+        <div class="glass-panel" style="margin: 0;">
+            <h3 style="color: #c084fc; margin-bottom: 10px;">⚔️ Live Multiplayer Duels</h3>
+            <p style="font-size: 1.05rem; color: var(--text-muted);">Engage in synchronous matchmaking with other timeline commanders, issue direct battle challenges to friends, or spectate ongoing rifts in real-time.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

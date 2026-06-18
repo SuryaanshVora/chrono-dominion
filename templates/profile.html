@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 40px auto 0 auto;">
+    <div class="glass-panel" style="border-color: rgba(0, 240, 255, 0.35); text-align: center; padding: 40px 20px;">
+        <h2 style="color: var(--primary); font-size: 2.2rem; margin-bottom: 5px;">Commander Profile</h2>
+        <h3 style="color: #fff; font-family: var(--font-body); letter-spacing: 1.5px;">{{ user.username }}</h3>
+        <p style="color: #c084fc; font-family: var(--font-header); font-size: 1.1rem; margin-top: 10px;">🧬 Title: <strong>{{ user.title }}</strong></p>
+        
+        <div style="margin-top: 30px; display: flex; justify-content: center; gap: 40px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 25px;">
+            <div>
+                <span class="stat-value" style="font-size: 2.2rem;">{{ user.xp }}</span>
+                <div class="stat-label">EXP POINTS</div>
+            </div>
+            <div>
+                <span class="stat-value" style="font-size: 2.2rem; color: #10b981;">{{ user.wins }}</span>
+                <div class="stat-label">VICTORIES</div>
+            </div>
+            <div>
+                <span class="stat-value" style="font-size: 2.2rem; color: #ef4444;">{{ user.losses }}</span>
+                <div class="stat-label">DEFEATS</div>
+            </div>
+            <div>
+                <span class="stat-value" style="font-size: 2.2rem; color: #3b82f6;">{{ user.matches_played }}</span>
+                <div class="stat-label">TOTAL DUELS</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Achievements -->
+    <div class="glass-panel" style="margin-top: 25px;">
+        <h3 style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">🏆 Unlocked Medals</h3>
+        {% if achievements %}
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                {% for ach in achievements %}
+                    {% set details = achievement_types[ach.type] %}
+                    <div class="branch-card" style="margin: 0; padding: 15px; border-color: #10b981;">
+                        <div>
+                            <strong style="color: #10b981; font-size: 1.05rem;">{{ details.name }}</strong>
+                            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">{{ details.desc }}</p>
+                        </div>
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">Unlocked:<br>{{ ach.unlocked_at }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted); text-align: center; padding: 20px 0;">No medals unlocked yet in this timeline.</p>
+        {% endif %}
+    </div>
+
+    <!-- Historical records -->
+    <div class="glass-panel" style="margin-top: 25px;">
+        <h3 style="margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">📜 Historical Timeline Records</h3>
+        {% if finished_history %}
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                {% for gh in finished_history %}
+                    <div class="branch-card" style="margin: 0; padding: 15px;">
+                        <div>
+                            <strong style="color: #fff;">{{ gh.name }}</strong>
+                            <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 4px;">
+                                Opponent: <strong>{{ gh.p2_username if gh.player1_id == user.id else gh.p1_username }}</strong>
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            {% if gh.winner_id == user.id %}
+                                <span style="color: #10b981; font-weight: bold; font-family: var(--font-header);">VICTORY</span>
+                            {% else %}
+                                <span style="color: #ef4444; font-weight: bold; font-family: var(--font-header);">DEFEAT</span>
+                            {% endif %}
+                            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Turn: {{ gh.current_turn }} | Date: {{ gh.updated_at }}</div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted); text-align: center; padding: 20px 0;">No historical timeline records exist.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

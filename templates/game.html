@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<script>
+    // Inject game state variables for JS access
+    const gameId = {{ game.id }};
+    const userId = "{{ user.id }}";
+    const p1Id = "{{ game.player1_id }}";
+    const p2Id = "{{ game.player2_id or '' }}";
+    const isActivePlayer = {{ 'true' if str(game.active_player_id) == str(user.id) and game.status == 'active' else 'false' }};
+    const gameUnits = {{ board.units|tojson }};
+    const gameGrid = {{ board.grid|tojson }};
+    const timelineData = {{ timeline|tojson }};
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="resource-bar">
+    <div class="res-indicator metal" title="Metal">
+        ⚙️ Metal: <span class="res-val" id="res-metal">{{ board.resources[str(user.id)].metal }}</span>
+    </div>
+    <div class="res-indicator energy" title="Energy">
+        ⚡ Energy: <span class="res-val" id="res-energy">{{ board.resources[str(user.id)].energy }}</span>
+    </div>
+    <div class="res-indicator research" title="Research">
+        🧪 Research: <span class="res-val" id="res-research">{{ board.resources[str(user.id)].research }}</span>
+    </div>
+    <div class="res-indicator crystals" title="Temporal Crystals">
+        🔮 Crystals: <span class="res-val" id="res-crystals">{{ board.resources[str(user.id)].crystals }}</span>
+    </div>
+    <div style="flex-grow: 1; text-align: center; font-size: 1.1rem; color: #fff;">
+        🏟️ {{ game.name }} | TURN: <span style="color: var(--secondary); font-weight: bold;">{{ game.current_turn }}</span>
+    </div>
+    <div style="font-family: var(--font-header);">
+        {% if game.status == 'finished' %}
+            <span style="color: #ef4444; text-shadow: 0 0 10px rgba(239, 68, 68, 0.4);">RIFT COLLAPSED (GAME FINISHED)</span>
+        {% elif str(game.active_player_id) == str(user.id) %}
+            <span style="color: var(--primary); text-shadow: 0 0 10px var(--border-glow); animation: rift-pulse 1.5s infinite;">YOUR TURN</span>
+        {% else %}
+            <span style="color: var(--text-muted);">AWAITING RIVAL COMMANDS</span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="game-layout">
+    <!-- Left: Battle Map Grid -->
+    <div class="map-container glass-panel">
+        <div class="battle-map" id="battle-map">
+            {% for tile in board.grid %}
+                <div class="map-tile terrain-{{ tile.terrain }}" 
+                     data-x="{{ tile.x }}" data-y="{{ tile.y }}"
+                     onclick="handleTileClick({{ tile.x }}, {{ tile.y }}, '{{ tile.terrain }}', '{{ tile.structure }}')">
+                    
+                    <!-- Structure rendering -->
+                    {% if tile.structure %}
+                        <div class="tile-structure structure-{{ tile.structure }}">
+                            {% if tile.structure == 'hq' %}HQ
+                            {% elif tile.structure == 'city' %}City
+                            {% elif tile.structure == 'military_base' %}Base
+                            {% elif tile.structure == 'time_anomaly' %}Rift
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                    <!-- Resource rendering -->
+                    {% if tile.resource and tile.resource_count > 0 %}
+                        <span class="tile-resource res-{{ tile.resource }}">
+                            {% if tile.resource == 'metal' %}⚙️
+                            {% elif tile.resource == 'energy' %}⚡
+                            {% elif tile.resource == 'research' %}🧪
+                            {% endif %}{{ tile.resource_count }}
+                        </span>
+                    {% endif %}
+
+                    <!-- Unit rendering -->
+                    {% for unit in board.units %}
+                        {% if unit.x == tile.x and unit.y == tile.y %}
+                            <div class="unit-token unit-owner-{% if str(unit.owner_id) == str(game.player1_id) %}p1{% else %}p2{% endif %}"
+                                 title="{{ unit.type.upper() }} (HP: {{ unit.hp }}/{{ unit.max_hp }})">
+                                
+                                <div class="unit-hp-bar">
+                                    <div class="unit-hp-fill" style="width: {{ (unit.hp / unit.max_hp) * 100 }}%;"></div>
+                                </div>
+                                
+                                {% if unit.type == 'infantry' %}⚔️
+                                {% elif unit.type == 'mech' %}🛡️
+                                {% elif unit.type == 'airship' %}🛸
+                                {% elif unit.type == 'chrono_titan' %}🤖
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Right: Sidebar & HUD Actions -->
+    <div class="control-sidebar">
+        <!-- Tile Details / Unit Selection -->
+        <div class="glass-panel inspection-overlay" id="inspect-details">
+            <h4 style="color: var(--text-muted); font-size: 1.05rem;">Inspection Core</h4>
+            <p style="font-size: 0.95rem; margin-top: 10px;">Select any coordinate or unit on the battlefield grid to inspect telemetry, range, and command deployment.</p>
+        </div>
+
+        <!-- Action Queue & Submissions -->
+        <div class="glass-panel">
+            <h3 style="font-size: 1.1rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">Action Queue</h3>
+            <ul id="queued-actions-list" style="list-style: none; margin: 15px 0; font-size: 0.95rem; font-family: monospace;">
+                <li style="color: var(--text-muted);">No actions queued.</li>
+            </ul>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-secondary btn-small" onclick="clearQueue()" style="flex-grow: 1;">Clear</button>
+                <button class="btn btn-small" onclick="submitTurn()" style="flex-grow: 1;" {% if str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>Execute Turn</button>
+            </div>
+        </div>
+
+        <!-- Summon Panel -->
+        <div class="glass-panel">
+            <h3 style="font-size: 1.1rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px; margin-bottom: 10px;">Summon Reinforcements</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                {% for key, cfg in unit_types.items() %}
+                    <button class="btn btn-small btn-accent" 
+                            onclick="selectSummon('{{ key }}')" 
+                            title="{{ cfg.description }} (Costs: {{ cfg.cost.metal }} Metal, {{ cfg.cost.energy }} Energy, {{ cfg.cost.crystals }} Crystals)"
+                            {% if str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>
+                        Spawn {{ cfg.name }}
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Timeline Chrono Powers -->
+        <div class="glass-panel" style="border-color: rgba(139, 0, 255, 0.3);">
+            <h3 style="font-size: 1.1rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px; color: #c084fc;">Chrono Controls</h3>
+            <div class="timeline-actions">
+                <button class="btn btn-small btn-secondary" onclick="selectTimelineAction('rewind')" title="Rewind back to the start of last turn (Costs: 1 Crystal)" {% if str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>Rewind</button>
+                <button class="btn btn-small btn-secondary" onclick="selectTimelineAction('split')" title="Split the timeline into a branch state (Costs: 2 Crystals)" {% if str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>Timeline Split</button>
+                <button class="btn btn-small btn-secondary" onclick="selectTimelineAction('future_vision')" title="Reveal predicted outcomes of next turn (Costs: 1 Crystal)" {% if str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>Future Vision</button>
+                <button class="btn btn-small btn-secondary" onclick="selectTimelineAction('temporal_strike')" title="Attack an old tile position from previous turns (Costs: 2 Crystals)" {% if str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>Temp Strike</button>
+            </div>
+
+            <!-- Alternate branches stack -->
+            <div class="branches-container">
+                <h5 style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 8px; text-transform: uppercase;">Active Chrono Branches</h5>
+                {% if timeline.branches %}
+                    {% for br in timeline.branches %}
+                        <div class="branch-card" style="margin: 5px 0; padding: 6px 10px; font-size: 0.85rem;">
+                            <span>{{ br.name }} (Turn {{ br.turn }})</span>
+                            <button class="btn btn-small btn-accent" style="padding: 2px 6px;" onclick="queueRestoreBranch({{ loop.index0 }})" {% if str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>Restore</button>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="font-size: 0.8rem; color: var(--text-muted);">No timeline branches established.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Technology Tree Research Section -->
+<div class="glass-panel" style="margin-top: 25px;">
+    <h3 style="border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">🔬 Chrono-Tech Tree</h3>
+    <div class="research-tree-container">
+        <!-- Military Tech -->
+        {% set mil_lvl = board.research[str(user.id)].military %}
+        <div class="research-node {% if mil_lvl > 0 %}unlocked{% endif %} {% if mil_lvl == 3 %}maxed{% endif %}">
+            <h4 style="font-size: 0.95rem;">Tactical Offense</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 5px 0;">+10% damage output per level</p>
+            <button class="btn btn-small" onclick="queueResearch('military')" 
+                    {% if mil_lvl == 3 or str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>
+                Upgrade (Lvl {{ mil_lvl + 1 if mil_lvl < 3 else 3 }})
+            </button>
+            <div class="level-dots">
+                <span class="level-dot {% if mil_lvl >= 1 %}active{% endif %}"></span>
+                <span class="level-dot {% if mil_lvl >= 2 %}active{% endif %}"></span>
+                <span class="level-dot {% if mil_lvl >= 3 %}active{% endif %}"></span>
+            </div>
+        </div>
+
+        <!-- Economy Tech -->
+        {% set eco_lvl = board.research[str(user.id)].economy %}
+        <div class="research-node {% if eco_lvl > 0 %}unlocked{% endif %} {% if eco_lvl == 3 %}maxed{% endif %}">
+            <h4 style="font-size: 0.95rem;">Quantum Harvest</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 5px 0;">+10% resource income per level</p>
+            <button class="btn btn-small" onclick="queueResearch('economy')" 
+                    {% if eco_lvl == 3 or str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>
+                Upgrade (Lvl {{ eco_lvl + 1 if eco_lvl < 3 else 3 }})
+            </button>
+            <div class="level-dots">
+                <span class="level-dot {% if eco_lvl >= 1 %}active{% endif %}"></span>
+                <span class="level-dot {% if eco_lvl >= 2 %}active{% endif %}"></span>
+                <span class="level-dot {% if eco_lvl >= 3 %}active{% endif %}"></span>
+            </div>
+        </div>
+
+        <!-- Science Tech -->
+        {% set sci_lvl = board.research[str(user.id)].science %}
+        <div class="research-node {% if sci_lvl > 0 %}unlocked{% endif %} {% if sci_lvl == 3 %}maxed{% endif %}">
+            <h4 style="font-size: 0.95rem;">Research Synthesis</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 5px 0;">Speed up technology yields</p>
+            <button class="btn btn-small" onclick="queueResearch('science')" 
+                    {% if sci_lvl == 3 or str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>
+                Upgrade (Lvl {{ sci_lvl + 1 if sci_lvl < 3 else 3 }})
+            </button>
+            <div class="level-dots">
+                <span class="level-dot {% if sci_lvl >= 1 %}active{% endif %}"></span>
+                <span class="level-dot {% if sci_lvl >= 2 %}active{% endif %}"></span>
+                <span class="level-dot {% if sci_lvl >= 3 %}active{% endif %}"></span>
+            </div>
+        </div>
+
+        <!-- Time Tech -->
+        {% set time_lvl = board.research[str(user.id)].time %}
+        <div class="research-node {% if time_lvl > 0 %}unlocked{% endif %} {% if time_lvl == 3 %}maxed{% endif %}">
+            <h4 style="font-size: 0.95rem;">Chronos Shielding</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 5px 0;">Reduces crystal cost of splits</p>
+            <button class="btn btn-small" onclick="queueResearch('time')" 
+                    {% if time_lvl == 3 or str(game.active_player_id) != str(user.id) or game.status != 'active' %}disabled{% endif %}>
+                Upgrade (Lvl {{ time_lvl + 1 if time_lvl < 3 else 3 }})
+            </button>
+            <div class="level-dots">
+                <span class="level-dot {% if time_lvl >= 1 %}active{% endif %}"></span>
+                <span class="level-dot {% if time_lvl >= 2 %}active{% endif %}"></span>
+                <span class="level-dot {% if time_lvl >= 3 %}active{% endif %}"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Turn Feed & Timeline Log (With Twitter integration) -->
+<div class="glass-panel" style="margin-top: 25px;">
+    <h3 style="border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px; margin-bottom: 15px;">📜 Timeline Log Feed</h3>
+    <div class="action-log" id="game-action-log" style="max-height: 200px; overflow-y: auto;">
+        {% if history_events %}
+            {% for ev in history_events %}
+                {% set details = json_loads(ev.details) %}
+                {% if details.results %}
+                    {% for res in details.results %}
+                        <div class="log-entry" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
+                            <span>Turn {{ ev.turn }}: {{ res }}</span>
+                            <button class="share-tweet-btn" onclick="tweetUpdate('Turn {{ ev.turn }}: {{ res }}')">🐦 Tweet</button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endfor %}
+        {% else %}
+            <p style="color: var(--text-muted);">No timeline logs registered.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/game.js') }}"></script>
+{% endblock %}
